@@ -1,0 +1,13 @@
+{
+  "name": "cafeteria-redis",
+  "version": "1.0.0",
+  "description": "Atividade 01 - Redis - Carrinho de compras da cafeteria",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.0",
+    "redis": "^4.6.13"
+  }
+}

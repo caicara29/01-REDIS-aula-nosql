@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Cafeteria Redis</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page">
+        <header class="header">
+            <h1>Cafeteria Redis</h1>
+            <p>Monte seu pedido e salvamos tudo em um carrinho no Redis.</p>
+        </header>
+
+        <main class="content">
+            <section class="menu">
+                <h2>Cardápio</h2>
+
+                <div class="item">
+                    <img src="super_coffee.png" alt="Super Coffee">
+                    <div class="item-info">
+                        <h3>Super Coffee</h3>
+                        <p class="item-desc">Espresso intenso com creme aveludado.</p>
+                        <span class="price" data-price="4.50">R$ 4,50</span>
+                    </div>
+                    <div class="item-actions">
+                        <label>Qtd</label>
+                        <input type="number" min="0" value="0" class="qty">
+                    </div>
+                </div>
+
+                <div class="item">
+                    <img src="mocha_delicious.png" alt="Mocha Delicious">
+                    <div class="item-info">
+                        <h3>Mocha Delicious</h3>
+                        <p class="item-desc">Café com chocolate, chantilly e raspas de choco.</p>
+                        <span class="price" data-price="4.80">R$ 4,80</span>
+                    </div>
+                    <div class="item-actions">
+                        <label>Qtd</label>
+                        <input type="number" min="0" value="0" class="qty">
+                    </div>
+                </div>
+
+                <div class="item">
+                    <img src="latte_love.png" alt="Latte Love">
+                    <div class="item-info">
+                        <h3>Latte Love</h3>
+                        <p class="item-desc">Leite vaporizado com espresso suave.</p>
+                        <span class="price" data-price="4.20">R$ 4,20</span>
+                    </div>
+                    <div class="item-actions">
+                        <label>Qtd</label>
+                        <input type="number" min="0" value="0" class="qty">
+                    </div>
+                </div>
+
+                <button id="confirmar">Confirmar compra</button>
+            </section>
+
+            <aside class="summary">
+                <h2>Resumo do pedido</h2>
+                <div id="cart-items" class="cart-items">
+                    <p class="empty">Nenhum item selecionado.</p>
+                </div>
+                <div class="cart-total">
+                    <span>Total estimado:</span>
+                    <strong id="total-preview">R$ 0,00</strong>
+                </div>
+                <div id="order-result" class="order-result"></div>
+            </aside>
+        </main>
+
+        <footer class="footer">
+            <small>Atividade 01 – Redis · Carrinho de compras da cafeteria</small>
+        </footer>
+    </div>
+
+    <script>
+        const qtyInputs = document.querySelectorAll(".qty");
+        const cartItemsDiv = document.getElementById("cart-items");
+        const totalPreviewSpan = document.getElementById("total-preview");
+        const orderResultDiv = document.getElementById("order-result");
+
+        function atualizarResumo() {
+            const itemsResumo = [];
+            let total = 0;
+
+            document.querySelectorAll(".item").forEach((el) => {
+                const nome = el.querySelector("h3").innerText;
+                const preco = parseFloat(el.querySelector(".price").dataset.price);
+                const qtd = parseInt(el.querySelector(".qty").value) || 0;
+
+                if (qtd > 0) {
+                    const subtotal = preco * qtd;
+                    total += subtotal;
+                    itemsResumo.push({
+                        nome,
+                        qtd,
+                        subtotal
+                    });
+                }
+            });
+
+            cartItemsDiv.innerHTML = "";
+
+            if (itemsResumo.length === 0) {
+                cartItemsDiv.innerHTML = '<p class="empty">Nenhum item selecionado.</p>';
+            } else {
+                itemsResumo.forEach((item) => {
+                    const linha = document.createElement("div");
+                    linha.className = "cart-line";
+                    linha.innerHTML = `
+                        <span>${item.qtd}x ${item.nome}</span>
+                        <span>R$ ${item.subtotal.toFixed(2)}</span>
+                    `;
+                    cartItemsDiv.appendChild(linha);
+                });
+            }
+
+            totalPreviewSpan.textContent = "R$ " + total.toFixed(2);
+        }
+
+        qtyInputs.forEach((input) => {
+            input.addEventListener("input", atualizarResumo);
+        });
+
+        document.getElementById("confirmar").addEventListener("click", () => {
+            const items = [];
+            document.querySelectorAll(".item").forEach((el) => {
+                const nome = el.querySelector("h3").innerText;
+                const preco = parseFloat(el.querySelector(".price").dataset.price);
+                const qtd = parseInt(el.querySelector(".qty").value) || 0;
+                if (qtd > 0) {
+                    items.push({ nome, quantidade: qtd, preco });
+                }
+            });
+
+            if (items.length === 0) {
+                alert("Selecione pelo menos 1 item para fazer o pedido.");
+                return;
+            }
+
+            fetch("/pedido", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ itens: items })
+            })
+                .then((r) => r.json())
+                .then((data) => {
+                    if (data.ok) {
+                        orderResultDiv.className = "order-result success";
+                        orderResultDiv.textContent =
+                            `Pedido #${data.id} salvo no Redis. Total final: R$ ${data.total}`;
+
+                        // limpa quantidades
+                        document.querySelectorAll(".qty").forEach((input) => (input.value = 0));
+                        atualizarResumo();
+                    } else {
+                        orderResultDiv.className = "order-result error";
+                        orderResultDiv.textContent = "Erro: " + (data.erro || "ao registrar o pedido.");
+                    }
+                })
+                .catch(() => {
+                    orderResultDiv.className = "order-result error";
+                    orderResultDiv.textContent = "Erro ao enviar pedido para o servidor.";
+                });
+        });
+
+        // inicia resumo zerado
+        atualizarResumo();
+    </script>
+</body>
+</html>
